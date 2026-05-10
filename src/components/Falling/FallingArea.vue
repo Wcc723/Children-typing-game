@@ -38,8 +38,9 @@ defineProps<{
 .falling-area {
   position: relative;
   width: min(720px, 100%);
-  height: 60vh;
-  min-height: 380px;
+  height: 80vh;
+  min-height: 720px;
+  max-height: 960px;
   background: var(--c-paper);
   border: 4px solid var(--c-ink);
   border-radius: var(--r-xl);

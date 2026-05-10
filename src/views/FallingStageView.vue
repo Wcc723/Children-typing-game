@@ -10,9 +10,9 @@ import { useGameSessionStore } from '@/stores/gameSession'
 import { useHistoryStore } from '@/stores/history'
 import { FALLING_MAX_MISSED_DROPS, type Difficulty } from '@/types/typing'
 
-const HIT_ZONE_RATIO = 0.7
-const HIT_ZONE_HEIGHT = 100
-const TOLERANCE = 50
+// hit zone 佔容器底部 30%：top 70% → bottom 100%；中心於 85%
+const HIT_ZONE_CENTER_RATIO = 0.85
+const HIT_ZONE_HEIGHT_RATIO = 0.3
 
 const DIFFICULTY_EMOJI: Record<Difficulty, string> = {
   easy: '🌱',
@@ -27,7 +27,8 @@ const { hits, missedDrops, mistypes, startedAt, difficulty } = storeToRefs(sessi
 
 const areaEl = useTemplateRef<HTMLElement>('areaEl')
 const containerHeight = ref(0)
-const hitZoneY = computed(() => containerHeight.value * HIT_ZONE_RATIO)
+const hitZoneY = computed(() => containerHeight.value * HIT_ZONE_CENTER_RATIO)
+const hitZoneHeight = computed(() => containerHeight.value * HIT_ZONE_HEIGHT_RATIO)
 
 const isActive = ref(true)
 const elapsedMs = ref(0)
@@ -37,7 +38,7 @@ const { letters, start, stop, handleKey } = useFallingLetters({
   difficulty,
   containerHeight,
   hitZoneY,
-  tolerance: TOLERANCE,
+  hitZoneHeight,
   isActive,
   onHit: () => session.recordHit(),
   onMistype: () => session.recordMistype(),
@@ -159,7 +160,7 @@ function goHome(): void {
     </p>
 
     <div ref="areaEl" class="fstage__area-wrap">
-      <FallingArea :letters="letters" :hit-zone-y="hitZoneY" :hit-zone-height="HIT_ZONE_HEIGHT" />
+      <FallingArea :letters="letters" :hit-zone-y="hitZoneY" :hit-zone-height="hitZoneHeight" />
     </div>
   </main>
 </template>

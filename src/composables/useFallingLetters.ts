@@ -22,8 +22,10 @@ export interface UseFallingOptions {
   containerHeight: Ref<number>
   /** Hit zone 中心線（px from top） */
   hitZoneY: Ref<number>
-  /** 命中容差（中心線 ±tolerance），預設 50 */
-  tolerance?: number
+  /** Hit zone 視覺高度（px） */
+  hitZoneHeight: Ref<number>
+  /** 字母半高（px），預設 28（對應 56px 字母）；用於命中判定基於字母中心 */
+  letterRadius?: number
   isActive: Ref<boolean>
   onHit: (char: string) => void
   onMistype: () => void
@@ -40,22 +42,22 @@ export interface UseFallingReturn {
 const REMOVE_DELAY_MS = 320
 
 const SPEED_PARAMS: Record<Difficulty, { base: number; accel: number }> = {
-  easy: { base: 120, accel: 0.6 },
-  medium: { base: 160, accel: 1.0 },
-  hard: { base: 200, accel: 1.4 },
+  easy: { base: 90, accel: 0.4 },
+  medium: { base: 130, accel: 0.7 },
+  hard: { base: 170, accel: 1.0 },
 }
 
 const SPAWN_PARAMS: Record<Difficulty, { base: number; decay: number }> = {
-  easy: { base: 1400, decay: 5 },
-  medium: { base: 1100, decay: 5 },
-  hard: { base: 850, decay: 5 },
+  easy: { base: 1700, decay: 4 },
+  medium: { base: 1300, decay: 4 },
+  hard: { base: 1000, decay: 4 },
 }
 
 const MAX_SPEED = 600
 const MIN_SPAWN_INTERVAL = 400
 
 export function useFallingLetters(opts: UseFallingOptions): UseFallingReturn {
-  const tolerance = opts.tolerance ?? 50
+  const letterRadius = opts.letterRadius ?? 28
   const letters = ref<FallingLetter[]>([])
 
   let nextId = 1
@@ -101,7 +103,9 @@ export function useFallingLetters(opts: UseFallingOptions): UseFallingReturn {
     const elapsedSec = (ts - startedAt) / 1000
     const speed = speedAt(elapsedSec)
     const dy = (speed * dtMs) / 1000
-    const missThresholdY = opts.hitZoneY.value + tolerance
+    // 字母「上邊」y 越過 zone 底邊 → 字母完全離開 zone，視為漏接
+    const halfZone = opts.hitZoneHeight.value / 2
+    const missThresholdY = opts.hitZoneY.value + halfZone
 
     let newMisses = 0
 
@@ -157,7 +161,10 @@ export function useFallingLetters(opts: UseFallingOptions): UseFallingReturn {
     if (!opts.isActive.value) return
     if (key.length !== 1) return
 
-    const center = opts.hitZoneY.value
+    const zoneCenter = opts.hitZoneY.value
+    // 命中判定：字母與 zone 視覺上有任何重疊即可（不需整個進入）
+    // 等價於：|letterCenter - zoneCenter| ≤ halfZone + letterRadius
+    const hitTolerance = opts.hitZoneHeight.value / 2 + letterRadius
     let bestIdx = -1
     let bestDistance = Infinity
 
@@ -166,8 +173,9 @@ export function useFallingLetters(opts: UseFallingOptions): UseFallingReturn {
       if (!l) continue
       if (l.status !== 'falling') continue
       if (l.char !== key) continue
-      const dist = Math.abs(l.y - center)
-      if (dist > tolerance) continue
+      const letterCenterY = l.y + letterRadius
+      const dist = Math.abs(letterCenterY - zoneCenter)
+      if (dist > hitTolerance) continue
       if (dist < bestDistance) {
         bestDistance = dist
         bestIdx = i

@@ -96,10 +96,11 @@ ResultView 顯示全部 5 項；命中 / 錯誤獨立欄、準確度百分比、
 - **結束條件**：累計漏接 5 個字母（`FALLING_MAX_MISSED_DROPS`），自動跳結算頁。
 - **計時起點**：首次有效按鍵後字母開始掉落並 `session.start()`，避免使用者尚未準備就被漏接。
 - **速度漸進加快**（拋物線）：`speed = baseSpeed[d] + accel[d] * t²`，上限 `MAX_SPEED = 600 px/s`；spawn 間隔 `max(MIN_INTERVAL, baseInterval[d] − decay·t)`，下限 `MIN_INTERVAL = 400ms`。
-- **依難度差異化**：
-  - `baseSpeed`：easy=120 / medium=160 / hard=200 px/s；
-  - `accel`：easy=0.6 / medium=1.0 / hard=1.4；
-  - `baseInterval`：easy=1400 / medium=1100 / hard=850 ms；`decay = 5 ms/s`。
+- **依難度差異化**（已針對兒童玩家放慢，預留更多反應時間）：
+  - `baseSpeed`：easy=90 / medium=130 / hard=170 px/s；
+  - `accel`：easy=0.4 / medium=0.7 / hard=1.0；
+  - `baseInterval`：easy=1700 / medium=1300 / hard=1000 ms；`decay = 4 ms/s`。
+- **容器尺寸**：`height: 70vh`（min 460px、max 720px）；hit zone 在容器 80% 處；字母從頂端到 hit zone 約 56vh，給小朋友充裕的觀察時間。
 - **字符範圍**：`easy = a–z`；`medium = a–z + A–Z`；`hard = a–z + A–Z + ,.!?'"-`（嚴格區分大小寫）。
 - **記分**：`hits` / `missedDrops` / `mistypes`（兩種失誤分開記）；`accuracy = hits / (hits + missedDrops + mistypes)`；`lpm = hits / 分鐘`。
 - 涉及模組：
