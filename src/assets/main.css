@@ -1,0 +1,128 @@
+:root {
+  /* —— 基底 —— */
+  --c-cream: #fff7e6;
+  --c-cream-deep: #ffeec9;
+  --c-paper: #ffffff;
+  --c-ink: #2d2a4a;
+  --c-soft: #6b668c;
+
+  /* —— 糖果 accents —— */
+  --c-coral: #ff7eb3;
+  --c-coral-deep: #e35f8e;
+  --c-sky: #9adcff;
+  --c-sky-deep: #3a9ed4;
+  --c-mint: #aef0d2;
+  --c-mint-deep: #4cc78d;
+  --c-sun: #ffd25e;
+  --c-sun-deep: #e0a82a;
+  --c-grape: #c8a4f5;
+  --c-grape-deep: #876ac4;
+  --c-fire: #ff8a5b;
+  --c-fire-deep: #d94a25;
+
+  /* —— 三難度主題 —— */
+  --easy-bg: #c8f4d0;
+  --easy-accent: #4cc78d;
+  --easy-shadow: rgba(76, 199, 141, 0.35);
+
+  --medium-bg: #ffe9a8;
+  --medium-accent: #e69b1a;
+  --medium-shadow: rgba(244, 167, 42, 0.35);
+
+  --hard-bg: #ffc1b3;
+  --hard-accent: #ff5e3a;
+  --hard-shadow: rgba(255, 94, 58, 0.35);
+
+  /* —— 打字狀態色 —— */
+  --c-correct: #2bb673;
+  --c-wrong: #ff5470;
+  --c-current: #ffd25e;
+  --c-pending: #b6b1cf;
+
+  /* —— Sticker 陰影（hard offset，無模糊）—— */
+  --sh-card-sm: 0 5px 0 var(--c-ink);
+  --sh-card: 0 7px 0 var(--c-ink);
+  --sh-card-lg: 0 10px 0 var(--c-ink);
+
+  /* —— 圓角 —— */
+  --r-sm: 14px;
+  --r-md: 22px;
+  --r-lg: 32px;
+  --r-xl: 44px;
+  --r-pill: 999px;
+
+  /* —— 字體 —— */
+  --font-display:
+    'Fredoka', 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Nunito', 'Noto Sans TC', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+html {
+  font-size: 17px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  color: var(--c-ink);
+  background: var(--c-cream);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(255, 210, 94, 0.22) 0, transparent 38%),
+    radial-gradient(circle at 88% 28%, rgba(174, 240, 210, 0.28) 0, transparent 38%),
+    radial-gradient(circle at 22% 86%, rgba(255, 126, 179, 0.18) 0, transparent 32%),
+    radial-gradient(circle at 84% 78%, rgba(200, 164, 245, 0.2) 0, transparent 35%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px dashed var(--c-ink);
+  outline-offset: 4px;
+}
+
+#app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
