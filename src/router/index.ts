@@ -14,9 +14,19 @@ const router = createRouter({
       component: () => import('@/views/StageView.vue'),
     },
     {
+      path: '/falling',
+      name: 'falling',
+      component: () => import('@/views/FallingStageView.vue'),
+    },
+    {
       path: '/result',
       name: 'result',
       component: () => import('@/views/ResultView.vue'),
+    },
+    {
+      path: '/history',
+      name: 'history',
+      component: () => import('@/views/HistoryView.vue'),
     },
   ],
 })

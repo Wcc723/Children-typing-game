@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 
 import { useGameSessionStore } from '@/stores/gameSession'
-import { DIFFICULTIES, type Difficulty } from '@/types/typing'
+import { useHistoryStore } from '@/stores/history'
+import { DIFFICULTIES, GAME_MODES, type Difficulty, type GameMode } from '@/types/typing'
 
 interface DifficultyMeta {
   emoji: string
@@ -10,19 +13,90 @@ interface DifficultyMeta {
   subtitle: string
 }
 
-const META: Record<Difficulty, DifficultyMeta> = {
-  easy: { emoji: '🌱', title: '初級森林', subtitle: '小寫字母 a–z 散步' },
-  medium: { emoji: '☀️', title: '陽光草原', subtitle: '字母配上閃亮數字' },
-  hard: { emoji: '🔥', title: '火山島挑戰', subtitle: '完整句子加標點' },
+interface ModeMeta {
+  label: string
+  shortLabel: string
+  emoji: string
+  tagline: string
+}
+
+const MODE_META: Record<GameMode, ModeMeta> = {
+  words: {
+    label: 'Words 單字打字',
+    shortLabel: 'Words',
+    emoji: '📝',
+    tagline: '挑一座島，開始 60 秒打字探險！',
+  },
+  falling: {
+    label: 'Falling 字母掉落',
+    shortLabel: 'Falling',
+    emoji: '🌧️',
+    tagline: '看準時機按下對應字母，漏接 5 個就結束！',
+  },
+}
+
+const DIFFICULTY_META: Record<GameMode, Record<Difficulty, DifficultyMeta>> = {
+  words: {
+    easy: { emoji: '🌱', title: '初級森林', subtitle: '小寫字母 a–z 散步' },
+    medium: { emoji: '☀️', title: '陽光草原', subtitle: '字母配上閃亮數字' },
+    hard: { emoji: '🔥', title: '火山島挑戰', subtitle: '完整句子加標點' },
+  },
+  falling: {
+    easy: { emoji: '🌱', title: '小雨森林', subtitle: '小寫字母 a–z 慢慢落' },
+    medium: { emoji: '☀️', title: '陽光雷陣雨', subtitle: '大小寫字母會混合落下' },
+    hard: { emoji: '🔥', title: '暴風火山', subtitle: '加上標點符號的快速挑戰' },
+  },
 }
 
 const session = useGameSessionStore()
+const history = useHistoryStore()
 const router = useRouter()
+const { hasAny, totalCount } = storeToRefs(history)
+
+const selectedMode = ref<GameMode>('words')
+
+onMounted(() => {
+  history.load()
+})
+
+const modeMeta = computed(() => MODE_META[selectedMode.value])
+const difficultyMeta = computed(() => DIFFICULTY_META[selectedMode.value])
+
+const bests = computed(() => {
+  const mode = selectedMode.value
+  return DIFFICULTIES.map((d) => {
+    const best = history.getBest(mode, d)
+    return {
+      difficulty: d,
+      meta: difficultyMeta.value[d],
+      bestPrimary: mode === 'falling' ? (best?.bestLpm ?? null) : (best?.bestWpm ?? null),
+    }
+  })
+})
+
+const primaryLabel = computed(() => (selectedMode.value === 'falling' ? '最佳 LPM' : '最佳 WPM'))
+
+const modeCount = computed(() => history.totalCountByMode(selectedMode.value))
+const hasModeRecord = computed(() => modeCount.value > 0)
+
+function selectMode(m: GameMode): void {
+  selectedMode.value = m
+}
 
 function selectDifficulty(d: Difficulty): void {
   session.reset()
+  session.setMode(selectedMode.value)
   session.setDifficulty(d)
-  router.push({ name: 'stage' })
+  router.push({ name: selectedMode.value === 'falling' ? 'falling' : 'stage' })
+}
+
+function goHistory(): void {
+  router.push({ name: 'history' })
+}
+
+function formatPrimary(v: number | null): string {
+  if (v === null) return '—'
+  return v.toFixed(1)
 }
 </script>
 
@@ -38,8 +112,34 @@ function selectDifficulty(d: Difficulty): void {
         <span class="home__title-line home__title-line--accent">打字</span>
         <span class="home__title-line">大冒險</span>
       </h1>
-      <p class="home__subtitle">挑一座島，開始 60 秒打字探險！</p>
+      <p class="home__subtitle">{{ modeMeta.tagline }}</p>
     </div>
+
+    <div class="home__modes" role="tablist" aria-label="切換玩法">
+      <button
+        v-for="m in GAME_MODES"
+        :key="m"
+        type="button"
+        class="home__mode"
+        :class="{ 'is-active': selectedMode === m }"
+        :aria-pressed="selectedMode === m"
+        role="tab"
+        @click="selectMode(m)"
+      >
+        <span class="home__mode-emoji" aria-hidden="true">{{ MODE_META[m].emoji }}</span>
+        <span class="home__mode-label">{{ MODE_META[m].shortLabel }}</span>
+      </button>
+    </div>
+
+    <ul v-if="hasModeRecord" class="home__bests" :aria-label="primaryLabel">
+      <li v-for="row in bests" :key="row.difficulty" class="home__best">
+        <span class="home__best-emoji" aria-hidden="true">{{ row.meta.emoji }}</span>
+        <span class="home__best-meta">
+          <span class="home__best-label">{{ primaryLabel }}</span>
+          <span class="home__best-value">{{ formatPrimary(row.bestPrimary) }}</span>
+        </span>
+      </li>
+    </ul>
 
     <ul class="home__deck">
       <li v-for="d in DIFFICULTIES" :key="d" class="home__slot">
@@ -49,20 +149,29 @@ function selectDifficulty(d: Difficulty): void {
           :class="`home__card--${d}`"
           @click="selectDifficulty(d)"
         >
-          <span class="home__card-emoji" aria-hidden="true">{{ META[d].emoji }}</span>
+          <span class="home__card-emoji" aria-hidden="true">{{ difficultyMeta[d].emoji }}</span>
           <span class="home__card-body">
             <span class="home__card-tag">{{ d.toUpperCase() }}</span>
-            <span class="home__card-title">{{ META[d].title }}</span>
-            <span class="home__card-sub">{{ META[d].subtitle }}</span>
+            <span class="home__card-title">{{ difficultyMeta[d].title }}</span>
+            <span class="home__card-sub">{{ difficultyMeta[d].subtitle }}</span>
           </span>
           <span class="home__card-arrow" aria-hidden="true">→</span>
         </button>
       </li>
     </ul>
 
+    <div class="home__more">
+      <button type="button" class="home__more-btn" @click="goHistory">
+        <span aria-hidden="true">📚</span>
+        <span class="home__more-label">歷史成績</span>
+        <span v-if="hasAny" class="home__more-badge">{{ totalCount }} 場</span>
+      </button>
+    </div>
+
     <p class="home__footer">
       <span aria-hidden="true">⏱️</span>
-      第一次按下字母才會開始倒數哦！
+      <template v-if="selectedMode === 'words'">第一次按下字母才會開始倒數哦！</template>
+      <template v-else>第一次按鍵後字母才會開始掉落！</template>
     </p>
   </main>
 </template>
@@ -274,6 +383,154 @@ function selectDifficulty(d: Difficulty): void {
 
 .home__card:hover .home__card-arrow {
   transform: translateX(6px);
+}
+
+.home__modes {
+  display: inline-flex;
+  gap: 0.4rem;
+  padding: 0.35rem;
+  background: var(--c-cream-deep);
+  border: 3px solid var(--c-ink);
+  border-radius: var(--r-pill);
+  box-shadow: 0 5px 0 var(--c-ink);
+}
+
+.home__mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0.45rem 1.1rem;
+  background: transparent;
+  color: var(--c-ink);
+  border: 2px solid transparent;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  transition:
+    background 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    transform 120ms ease;
+}
+
+.home__mode:hover {
+  transform: translateY(-1px);
+}
+
+.home__mode.is-active {
+  background: var(--c-paper);
+  border-color: var(--c-ink);
+  box-shadow:
+    0 3px 0 var(--c-ink),
+    inset 0 0 0 2px var(--c-coral);
+}
+
+.home__mode-emoji {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.home__bests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: min(460px, 100%);
+}
+
+.home__best {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--c-paper);
+  border: 3px solid var(--c-ink);
+  border-radius: var(--r-pill);
+  box-shadow: 0 5px 0 var(--c-ink);
+}
+
+.home__best-emoji {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.home__best-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  min-width: 0;
+}
+
+.home__best-label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--c-soft);
+  white-space: nowrap;
+}
+
+.home__best-value {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-ink);
+  line-height: 1;
+}
+
+.home__more {
+  width: min(460px, 100%);
+}
+
+.home__more-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 56px;
+  padding: 0.7rem 1.2rem;
+  background: var(--c-grape);
+  color: #fff;
+  border: 3px solid var(--c-ink);
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.05rem;
+  box-shadow: 0 7px 0 var(--c-ink);
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.home__more-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 0 var(--c-ink);
+}
+
+.home__more-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--c-ink);
+}
+
+.home__more-label {
+  letter-spacing: 0.05em;
+}
+
+.home__more-badge {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--c-ink);
+  padding: 0.18rem 0.6rem;
+  border: 2px solid var(--c-ink);
+  border-radius: var(--r-pill);
 }
 
 .home__footer {

@@ -2,19 +2,22 @@
 
 ## 功能總覽
 
-| 功能                       | 狀態      | 備註                                               |
-| -------------------------- | --------- | -------------------------------------------------- |
-| 專案 scaffolding           | ✅ 已完成 | Vue 3 + Vite + Pinia + Router 基礎結構             |
-| 路由設定                   | ✅ 已完成 | `home / stage / result` 三條 route，採 lazy import |
-| 首頁（難度選單）           | ✅ 已完成 | HomeView：三顆難度按鈕 (`easy / medium / hard`)    |
-| 打字練習主畫面             | ✅ 已完成 | StageView：字元高亮、即時回饋、首鍵啟動倒數        |
-| 計分系統                   | ✅ 已完成 | 命中 / 錯誤 / 準確度 / 用時 / WPM                  |
-| 關卡系統                   | 🚧 部分   | 三難度字庫切換已可用；多關卡 / 關卡解鎖待後續      |
-| 計時器                     | ✅ 已完成 | 60 秒倒數，首鍵觸發                                |
-| 角色 / 獎勵                | ⏳ 未開始 | 兒童導向的視覺回饋與激勵機制                       |
-| 音效                       | ⏳ 未開始 | 命中 / 錯誤 / 過關音效                             |
-| 設定頁（音量、字級、難度） | ⏳ 未開始 | 持久化於 `localStorage`                            |
-| 紀錄頁（歷史成績）         | ⏳ 未開始 | 持久化於 `localStorage`                            |
+| 功能                       | 狀態      | 備註                                                                      |
+| -------------------------- | --------- | ------------------------------------------------------------------------- |
+| 專案 scaffolding           | ✅ 已完成 | Vue 3 + Vite + Pinia + Router 基礎結構                                    |
+| 路由設定                   | ✅ 已完成 | `home / stage / falling / result / history` 五條 route，採 lazy import    |
+| 首頁（玩法 + 難度選單）    | ✅ 已完成 | HomeView：玩法 segmented control + 三顆難度卡 + 個人最佳 + 歷史入口       |
+| Words 玩法                 | ✅ 已完成 | StageView：字元高亮、即時回饋、首鍵啟動 60 秒倒數                         |
+| Falling 玩法               | ✅ 已完成 | FallingStageView：字母從上落下，hit zone 內按下命中；漏 5 個結束          |
+| 計分系統                   | ✅ 已完成 | 命中 / 漏接 / 錯按 / 準確度 / 用時 / WPM / LPM                            |
+| 關卡系統                   | 🚧 部分   | 三難度切換已可用；多關卡 / 關卡解鎖待後續                                 |
+| 計時器                     | ✅ 已完成 | Words 60 秒倒數；Falling 從首鍵起累計 elapsed                             |
+| 字庫                       | ✅ 已完成 | Words：easy / medium / hard 各 500 題；Falling：依難度字符池抽單字符      |
+| 紀錄頁（歷史成績）         | ✅ 已完成 | HistoryView：玩法 tab + 個人最佳 / 趨勢 sparkline / 進步幅度 / 最近 10 場 |
+| 持久化                     | ✅ 已完成 | history store 寫入 `localStorage`，鍵 `child-typing-game.history.v1`      |
+| 角色 / 獎勵                | ⏳ 未開始 | 兒童導向的視覺回饋與激勵機制                                              |
+| 音效                       | ⏳ 未開始 | 命中 / 錯誤 / 過關音效                                                    |
+| 設定頁（音量、字級、難度） | ⏳ 未開始 | 持久化於 `localStorage`                                                   |
 
 狀態圖示：✅ 已完成、🚧 部分完成、⏳ 未開始、❌ 已棄用
 
@@ -86,14 +89,71 @@ ResultView 顯示全部 5 項；命中 / 錯誤獨立欄、準確度百分比、
 - `useCountdown(totalMs)` 內部以 `setInterval(100)` + `Date.now()` 計算 elapsed；歸零時 `clearInterval` 並呼叫 `onTimeout` 註冊的 callback。
 - `onUnmounted` 強制 stop，避免路由切換後殘留。
 
+### Falling 玩法（音遊風）✅
+
+`FallingStageView`（路由 `/falling`）— 字母從上方掉落，玩家須在中央 hit zone（80–120px 寬，`tolerance = ±50px`）通過時按下對應鍵：
+
+- **結束條件**：累計漏接 5 個字母（`FALLING_MAX_MISSED_DROPS`），自動跳結算頁。
+- **計時起點**：首次有效按鍵後字母開始掉落並 `session.start()`，避免使用者尚未準備就被漏接。
+- **速度漸進加快**（拋物線）：`speed = baseSpeed[d] + accel[d] * t²`，上限 `MAX_SPEED = 600 px/s`；spawn 間隔 `max(MIN_INTERVAL, baseInterval[d] − decay·t)`，下限 `MIN_INTERVAL = 400ms`。
+- **依難度差異化**：
+  - `baseSpeed`：easy=120 / medium=160 / hard=200 px/s；
+  - `accel`：easy=0.6 / medium=1.0 / hard=1.4；
+  - `baseInterval`：easy=1400 / medium=1100 / hard=850 ms；`decay = 5 ms/s`。
+- **字符範圍**：`easy = a–z`；`medium = a–z + A–Z`；`hard = a–z + A–Z + ,.!?'"-`（嚴格區分大小寫）。
+- **記分**：`hits` / `missedDrops` / `mistypes`（兩種失誤分開記）；`accuracy = hits / (hits + missedDrops + mistypes)`；`lpm = hits / 分鐘`。
+- 涉及模組：
+  - `src/composables/useFallingLetters.ts`：RAF 推進、spawn、命中 / 漏接判定；onMounted 由 view 啟動，onUnmounted 自動 cancelAnimationFrame。
+  - `src/components/Falling/FallingArea.vue`：div + `transform: translate3d` 渲染字母；hit zone 彩虹條紋；命中 pop / 漏接 shake 動畫；`prefers-reduced-motion` 降級。
+  - `src/components/Falling/FallingHud.vue`：5 顆愛心（漏接消耗）+ pills（hits / mistypes / accuracy / elapsed）。
+  - `src/data/letterPools.ts`：`pickRandomChar(difficulty, exclude?)`。
+
+### 字庫 ✅
+
+#### Words 玩法
+
+每個難度 **500 題**：
+
+- `easy`：500 個小寫英文兒童詞彙（4–8 字元）。手寫陣列。
+- `medium`：500 個「字母 + 數字」組合，由 50 個 base × 10 種數字後綴於模組載入時程式化生成。
+- `hard`：500 句含 `,.!?'"-` 標點的短句，由 10 個句型 × 10 個名詞 × 5 個形容詞於模組載入時程式化生成。
+- `pickNext(difficulty, exclude?)`：隨機抽題並避免與上一題重複。
+- 即使是程式化生成的 medium / hard，runtime 上仍是凍結的 `readonly string[]`；對 UI 而言與靜態檔無差別。
+
+#### Falling 玩法
+
+- 不使用 wordlists；改用 `src/data/letterPools.ts` 的字符池：`easy = LOWER`、`medium = LOWER + UPPER`、`hard = LOWER + UPPER + PUNCT`。
+- `pickRandomChar(difficulty, exclude?)` 提供避免連續同字的隨機抽字。
+
 ### 關卡系統 🚧
 
-- 三難度字庫已實作：
-  - `easy`：a-z 小寫單字（4-6 字元，35 個）
-  - `medium`：字母 + 數字組合（30 個）
-  - `hard`：含基本標點（`,.!?'"-`）的短句（20 條）
-- `pickNext(difficulty, exclude?)` 提供隨機抽題並避免立即重複。
-- 多關卡解鎖、星等、字庫擴充屬後續工作。
+- 三難度可選；同 session 內不切難度。
+- 多關卡解鎖、星等、自訂字庫屬後續工作。
+
+### 紀錄頁（歷史成績）✅
+
+`HistoryView`（路由 `/history`）顯示：
+
+- **頂部玩法 tab**（Words / Falling）：個人最佳 / sparkline / 最近 10 場都依 active tab 過濾。
+- **每難度個人最佳卡**：依 mode 顯示「最佳 WPM」或「最佳 LPM」、最佳準確度、場次徽章；SVG sparkline（最近 20 場主指標）顯示趨勢；「比上一次 ±X WPM/LPM」進步幅度標籤（▲ 上升 / ▼ 下降 / ＝ 持平 / ✨ 首場）。
+- **最近 10 場列表**：難度色塊、時間（MM/DD HH:MM）、主指標、準確度、與該難度上一場的差距。
+- **清空紀錄**：按右上垃圾桶圖示彈出確認對話框。
+
+### 持久化（history）✅
+
+`src/stores/history.ts`：
+
+| 項目        | 行為                                                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 儲存位置    | `localStorage`，key = `child-typing-game.history.v1`                                                                                        |
+| Schema      | `HistoryEntry { id, at, mode, difficulty, hits, misses, missedDrops, mistypes, accuracy, durationMs, wpm, lpm }`                            |
+| 向後相容    | 讀取時 `normalizeEntry` 補欄位：缺 `mode` → `'words'`；缺 `missedDrops/mistypes` → 由舊 `misses` 推算；缺 `lpm` → 從 `hits/durationMs` 計算 |
+| 上限        | 最近 200 筆（`MAX_ENTRIES`），超過時最舊的會被丟棄                                                                                          |
+| 寫入時機    | StageView / FallingStageView 結算時呼叫 `record({ mode, difficulty, stats })`（避免空計分入庫）                                             |
+| 讀取時機    | HomeView / HistoryView `onMounted` 呼叫 `load()`，`loaded` flag 避免重複讀                                                                  |
+| 異常處理    | localStorage 不存在 / JSON 解析失敗 / 配額滿，皆靜默退回空陣列                                                                              |
+| ID          | `crypto.randomUUID()`，環境不支援時 fallback 到 `${Date.now()}-<rand>`                                                                      |
+| 查詢 helper | `entriesByMode(mode)` / `entriesBy(mode, d)` / `getBest(mode, d)` / `recent(mode, n)` / `totalCountByMode(mode)`                            |
 
 ---
 
@@ -107,11 +167,9 @@ ResultView 顯示全部 5 項；命中 / 錯誤獨立欄、準確度百分比、
 
 - 命中 / 錯誤 / 過關音效；需處理瀏覽器自動播放限制（首次互動後解鎖 AudioContext）。
 
-### 持久化資料 ⏳
+### 設定頁 ⏳
 
-- 設定（音量、字級、難度、Backspace 開關）以 `localStorage` 存取。
-- 歷史成績以 `localStorage` 存取，鍵名前綴 `child-typing-game.`。
-- 嚴禁存敏感資訊。
+- 音量、字級、難度預設、Backspace 開關等，以 `localStorage` 額外 key 持久化（與 history 分開）。
 
 ### 結算頁 fallback 強化 ⏳
 

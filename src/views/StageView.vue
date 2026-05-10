@@ -9,6 +9,7 @@ import { useCountdown } from '@/composables/useCountdown'
 import { useTyping } from '@/composables/useTyping'
 import { pickNext } from '@/data/wordlists'
 import { useGameSessionStore } from '@/stores/gameSession'
+import { useHistoryStore } from '@/stores/history'
 import type { Difficulty } from '@/types/typing'
 
 const STAGE_DURATION_MS = 60_000
@@ -21,6 +22,7 @@ const DIFFICULTY_EMOJI: Record<Difficulty, string> = {
 
 const router = useRouter()
 const session = useGameSessionStore()
+const history = useHistoryStore()
 const { hits, misses, startedAt, difficulty } = storeToRefs(session)
 
 const source = ref(pickNext(session.difficulty))
@@ -38,7 +40,7 @@ const { statuses } = useTyping({
     }
   },
   onHit: () => session.recordHit(),
-  onMiss: () => session.recordMiss(),
+  onMiss: () => session.recordMistype(),
   onComplete: () => {
     source.value = pickNext(session.difficulty, source.value)
   },
@@ -47,6 +49,13 @@ const { statuses } = useTyping({
 onTimeout(() => {
   enabled.value = false
   session.finish()
+  if (session.hits + session.misses > 0) {
+    history.record({
+      mode: 'words',
+      difficulty: session.difficulty,
+      stats: session.stats,
+    })
+  }
   router.push({ name: 'result' })
 })
 

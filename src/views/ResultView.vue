@@ -13,17 +13,26 @@ interface Cheer {
 
 const router = useRouter()
 const session = useGameSessionStore()
-const { endedAt, stats } = storeToRefs(session)
+const { endedAt, stats, mode } = storeToRefs(session)
 
 const hasResult = computed(() => endedAt.value !== null)
+const isFalling = computed(() => mode.value === 'falling')
 
 const accuracyPercent = computed(() => `${Math.round(stats.value.accuracy * 100)}%`)
 const durationSeconds = computed(() => (stats.value.durationMs / 1000).toFixed(1))
 const wpmRounded = computed(() => stats.value.wpm.toFixed(1))
+const lpmRounded = computed(() => stats.value.lpm.toFixed(1))
 
 const cheer = computed<Cheer>(() => {
   const acc = stats.value.accuracy
   const total = stats.value.hits + stats.value.misses
+  if (isFalling.value) {
+    if (total === 0) return { emoji: '🌙', title: '掉落結束！', sub: '下次試試看接幾顆吧！' }
+    if (acc >= 0.85) return { emoji: '🏆', title: '反應神速！', sub: '你是落字大師！' }
+    if (acc >= 0.7) return { emoji: '🌟', title: '抓得真準！', sub: '再來一場挑戰自己！' }
+    if (acc >= 0.5) return { emoji: '🎉', title: '節奏不錯哦！', sub: '熟悉位置之後會更穩！' }
+    return { emoji: '💪', title: '加油！', sub: '盯著命中區，慢慢就抓得到節奏！' }
+  }
   if (total === 0) return { emoji: '🌙', title: '時間到了！', sub: '下次試試看打字吧！' }
   if (acc >= 0.95) return { emoji: '🏆', title: '太厲害啦！', sub: '你是打字小天才！' }
   if (acc >= 0.8) return { emoji: '🌟', title: '做得很棒！', sub: '繼續挑戰下一關吧！' }
@@ -32,10 +41,12 @@ const cheer = computed<Cheer>(() => {
 })
 
 function playAgain(): void {
-  const last = session.difficulty
+  const lastMode = session.mode
+  const lastDifficulty = session.difficulty
   session.reset()
-  session.setDifficulty(last)
-  router.push({ name: 'stage' })
+  session.setMode(lastMode)
+  session.setDifficulty(lastDifficulty)
+  router.push({ name: lastMode === 'falling' ? 'falling' : 'stage' })
 }
 
 function backHome(): void {
@@ -53,7 +64,7 @@ function backHome(): void {
         <p class="result__subtitle">{{ cheer.sub }}</p>
       </div>
 
-      <ul class="result__medals">
+      <ul v-if="!isFalling" class="result__medals">
         <li class="result__medal result__medal--hit">
           <span class="result__medal-emoji" aria-hidden="true">✨</span>
           <span class="result__medal-label">命中</span>
@@ -78,6 +89,39 @@ function backHome(): void {
           <span class="result__medal-emoji" aria-hidden="true">⚡</span>
           <span class="result__medal-label">WPM</span>
           <span class="result__medal-value">{{ wpmRounded }}</span>
+        </li>
+      </ul>
+
+      <ul v-else class="result__medals">
+        <li class="result__medal result__medal--hit">
+          <span class="result__medal-emoji" aria-hidden="true">✨</span>
+          <span class="result__medal-label">命中</span>
+          <span class="result__medal-value">{{ stats.hits }}</span>
+        </li>
+        <li class="result__medal result__medal--missdrop">
+          <span class="result__medal-emoji" aria-hidden="true">💧</span>
+          <span class="result__medal-label">漏接</span>
+          <span class="result__medal-value">{{ stats.missedDrops }}</span>
+        </li>
+        <li class="result__medal result__medal--mistype">
+          <span class="result__medal-emoji" aria-hidden="true">⌨️</span>
+          <span class="result__medal-label">錯按</span>
+          <span class="result__medal-value">{{ stats.mistypes }}</span>
+        </li>
+        <li class="result__medal result__medal--acc">
+          <span class="result__medal-emoji" aria-hidden="true">🎯</span>
+          <span class="result__medal-label">準確</span>
+          <span class="result__medal-value">{{ accuracyPercent }}</span>
+        </li>
+        <li class="result__medal result__medal--time">
+          <span class="result__medal-emoji" aria-hidden="true">⏱️</span>
+          <span class="result__medal-label">用時</span>
+          <span class="result__medal-value">{{ durationSeconds }}s</span>
+        </li>
+        <li class="result__medal result__medal--lpm">
+          <span class="result__medal-emoji" aria-hidden="true">⚡</span>
+          <span class="result__medal-label">LPM</span>
+          <span class="result__medal-value">{{ lpmRounded }}</span>
         </li>
       </ul>
 
@@ -237,6 +281,17 @@ function backHome(): void {
   background: var(--c-sky);
 }
 .result__medal--wpm {
+  background: var(--c-grape);
+  color: #fff;
+  grid-column: 1 / -1;
+}
+.result__medal--missdrop {
+  background: #c0e8ff;
+}
+.result__medal--mistype {
+  background: #ffe1c0;
+}
+.result__medal--lpm {
   background: var(--c-grape);
   color: #fff;
   grid-column: 1 / -1;
