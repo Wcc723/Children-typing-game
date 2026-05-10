@@ -1,0 +1,1 @@
+var e=[`easy`,`medium`,`hard`],t=[`words`,`falling`];export{t as n,e as t};
